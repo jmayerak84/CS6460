@@ -312,6 +312,22 @@ function teacherEmailLink(){
     return `mailto:${TEACHER_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
+
+function gmailLink(){
+    const r = state.referral;
+    const subject = `MITSy help request: ${LESSON_NAMES[state.lesson]}`;
+    const body = 
+        `Hi, \n\n` + 
+        `I'm working on ${LESSON_NAMES[state.lesson]} in MITSy and I keep making the same kind of mistake.\n\n` +
+        `Mistake: ${r.mistake}\n` +
+        `Problem I'm working on: ${r.equation}\n` + 
+        `Times it happened: ${r.count}\n\n` + 
+        `Could you help me with this?\n\n` + 
+        `My name: `;
+    return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(TEACHER_EMAIL)}` + 
+            `&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
 function wrongMessage(value, general){
     const id = diagnose(value);
     const referral = recordError(id);
@@ -976,12 +992,29 @@ function drawMastery(){
         const text = document.createElement("p");
         text.textContent = "Need help? You've made this kind of mistake a few times. " + 
         "eSchool: book office hours with your teacher. Summer school or credit recovery: ask your content teacher.";
-        const link = document.createElement("a");
-        link.className = "btn btnOne";
-        link.href = teacherEmailLink();
-        link.target = "_blank";
-        link.textContent = "Email my teacher";
-        help.append(text, link);
+        
+        const mail = document.createElement("a");
+        mail.className = "btn btnOne";
+        mail.href = teacherEmailLink();
+        mail.textContent = "Email my teacher";
+
+        
+        const gmail = document.createElement("a");
+        gmail.className = "btn btnTwo";
+        gmail.href = gmailLink();
+        gmail.target = "_blank";
+        gmail.rel = "noopener";
+        gmail.textContent = "Open in Gmail";
+
+
+        const address = document.createElement("p");
+        address.className = "referralAddress";
+        address.textContent = `Or email ${TEACHER_EMAIL} directly.`;
+
+        const buttons = document.createElement("div");
+        buttons.className = "referralButtons";
+        buttons.append(mail, gmail);
+        help.append(text, buttons, address);
     }
 }
 

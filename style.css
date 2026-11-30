@@ -435,3 +435,14 @@ button:focus-visible{
 .stepInput:disabled{
     opacity: 0.6;
 }
+
+.referralButtons{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.referralAddress{
+    margin: 8px 0 0 !important;
+    color: var(--muted);
+}
