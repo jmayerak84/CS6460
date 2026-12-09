@@ -16,11 +16,36 @@ function logEvent(event, detail = ""){
     }).catch(() => {});
 }
 
+function saveKey(){ 
+    return "mistyState-" + state.lesson;
+}
 
+function savestate(){
+    try{
+        localStorage.setItem(saveKey(), JSON.stringify(state));
+    }
+    catch(e){
+    }
+}
 
-
-
-
+function loadSavedState(){
+    try{
+        if(new URLSearchParams(window.location.search).has("reset")){
+            localStorage.removeItem(saveKey());
+            return false;        
+        }
+        const saved = JSON.parse(localStorage.getItem(saveKey()));
+        if(!saved || !saved.problem){
+            return false;
+        }
+        Object.assign(state, saved);
+        return true;
+    }
+    catch(e){
+        return false;
+    }
+    
+}
 
 const state= {
     problem: null,
@@ -96,7 +121,13 @@ async function loadData(){
     lessonCodes = await codeRes.json();
     hints = await hintRes.json();
     misconceptions = await misconRes.json();
-    loadProblem(randomProblemIndex());
+    if(loadSavedState()){
+        logEvent("resumed");
+        create();
+    }
+    else{
+        loadProblem(randomProblemIndex());
+    }
 }
 
 
@@ -746,7 +777,7 @@ function newProblem(){
 
 
 function create(){
-    
+    savestate();
     document.getElementById("currentEquation").textContent = state.equation;
     document.getElementById("variableValue").textContent = state.variable;
     document.getElementById("emptyEquation").textContent = state.equation;
