@@ -1,6 +1,20 @@
+const LOG_URL = "https://script.google.com/macros/s/AKfycbz2fd4lqsl971dOXEhG_rcIMqGSTWHPkHP79HUQZvTkrT-2-YWMZYCra6KxBbHCMXLd/exec";
+let studentId = null;
+try{ studentId = localStorage.getItem("mitsyId"); } catch (e) {}
+if(!studentId){
+    studentId = "S" + Math.random().toString(36).slice(2,8);
+    try{localStorage.setItem("mitsyId", studentId); } catch (e){}
+}
 
-
-
+function logEvent(event, detail = ""){
+    if (!LOG_URL.startsWith("http")) return;
+    fetch(LOG_URL, {
+        method: "POST", 
+        mode: "no-cors",
+        headers: {"Content-Type": "text/plain"},
+        body: JSON.stringify({ student: studentId, lesson: state.lesson, mode: state.mode, problem: state.equation, event, detail })
+    }).catch(() => {});
+}
 
 
 
@@ -58,7 +72,7 @@ let misconceptions = {};
 const GUIDED_TO_MASTERY = 2;
 const MASTERY_TO_GUIDED = 2;
 const FADED_TO_GUIDED = 2;
-
+const FREE_HINTS = 1;
 
 
 function modeAfterWorked(){
@@ -286,12 +300,14 @@ const LESSON_NAMES = {
 function recordError(id){
     const key = id || "unrecognized";
     state.errorCounts[key] = (state.errorCounts[key] || 0) + 1;
+    logEvent("error", key);
     if (state.errorCounts[key] % ERROR_LIMIT !== 0) return "";
     state.referral = {
         mistake: id ? misconceptions[id].label : "Steps that weren't equivalent to the original equation",
         equation: state.equation,
         count: state.errorCounts[key]
     };
+    logEvent("referral", key);
     const what = id ? "this same kind of mistake" : `${ERROR_LIMIT} steps that weren't equivalent`;
     const count = id ? ` ${ERROR_LIMIT} times` : "";
     return ` You've made ${what}${count}. See the help box above.`;
@@ -436,7 +452,7 @@ function checkStep(i){
             state.solved = true;
             state.stats.solved++;
             state.stats.streak++;
-            finishProblem(!state.hadError && state.hintsUsed === 0);
+            finishProblem(!state.hadError && state.hintsUsed <= FREE_HINTS);
             state.results[i] = {status: "correct", message: `Solved! ${state.variable} = ${state.problem.solution}.${planNote} Click "New Problem" to keep practicing.`};
         } else{
             state.results[i] = {status: "correct", message: "Valid step. Keep Going." + planNote};
@@ -513,6 +529,7 @@ function recordResults(correct){
         state.mastered = true;
         const codes = lessonCodes[state.lesson];
         state.completionCode = codes[Math.floor(Math.random() * codes.length)];
+        logEvent("mastered");
     }
 }
 
@@ -559,6 +576,7 @@ function checkFaded(){
                 (fits ? "" : " Your way works too.")
         };
         state.solved = true;
+        logEvent("faded_done");
     }
     create();
     if (!state.solved) focusFadedInput();
@@ -611,9 +629,13 @@ function submitSolution(){
             create();
             return;
         }
-        if(!sameValue(value, answer)){
 
-            state.results[i] = {status: "wrong", message: "This is the first line that isn't equivalent to the original equation. Check the step that led to it." + recordError(diagnose(value))};
+        if(!sameValue(value, answer)){
+            
+            
+            const id = diagnose(value);
+            const named = id? " Likely mistake: " + misconceptions[id].label : "";
+            state.results[i] = {status: "wrong", message: "This is the first line that isn't equivalent to the original equation." + named + " Check the step that led to it." + recordError(id)};
             state.stats.attempts++;
             state.stats.streak = 0;
             state.hadError = true;
@@ -650,12 +672,14 @@ function submitSolution(){
 
 
 function finishProblem(clean){
+    logEvent(state.solved ? "solved" : "skipped", `clean=${clean}, hints=${state.hintsUsed}`);
     state.modeNotice = "";
     if(state.mode === "mastery"){
         recordResults(clean);
         state.missStreak = clean ? 0 : state.missStreak + 1;
         if(state.missStreak >= MASTERY_TO_GUIDED && !state.mastered){
             state.mode = "guided";
+            logEvent("mode_change", state.mode);
             state.missStreak = 0;
             state.modeNotice = "Let's practice with hints for a bit. You're back in Guided mode.";
         }
@@ -663,6 +687,7 @@ function finishProblem(clean){
         state.guidedStreak = clean ? state.guidedStreak + 1 : 0;
         if(state.guidedStreak >= GUIDED_TO_MASTERY){
             state.mode = "mastery";
+            logEvent("mode_change", state.mode);
             state.guidedStreak = 0;
             state.modeNotice = "Nice work! You've moved up to Mastery mode: no hints, and these problems count toward your code.";
         }
@@ -673,7 +698,7 @@ function finishProblem(clean){
 function showHint(){
     if(state.mode !== "guided" || state.solved) return;
     const list = hints[state.problem.form] || hints["default"];
-    if(state.hintsUsed < list.length) state.hintsUsed++;
+    if(state.hintsUsed < list.length){ state.hintsUsed++; logEvent("hint", state.hintsUsed);}
     create();
 }
 
@@ -684,6 +709,7 @@ function newProblem(){
     if(state.mode === "worked"){
         if(state.solved){
             state.mode = modeAfterWorked();
+            logEvent("mode_change", state.mode);
             state.modeNotice = state.mode === "faded" 
                 ? "You've seen how it's done. Now fill in the missing step of each example."
                 : "You've seen how it's done. Now it's your turn: solve each step yourself. Hints are available if you need them.";
@@ -699,6 +725,7 @@ function newProblem(){
             state.fadedDone++;
             if(state.fadedDone >= FADED_TO_GUIDED){
                 state.mode = "guided";
+                logEvent("mode_change", state.mode);
                 state.modeNotice = "Great work! Now it's your turn: solve each step yourself. Hints are available if you need them.";
             }
         }
@@ -933,7 +960,7 @@ function drawMastery(){
 
         box.className = "mastery";
         box.innerHTML = `<span class="modeBadge guided">Guided</span>` + 
-            `<span>Solve ${GUIDED_TO_MASTERY} problems in a row with no mistakes and no hints to move to Mastery ` + 
+            `<span>Solve ${GUIDED_TO_MASTERY} problems in a row with no mistakes (your first hint is free) to move to Mastery ` + 
             `(${state.guidedStreak}/${GUIDED_TO_MASTERY}).</span>`;
     } else{
 
